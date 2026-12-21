@@ -39,7 +39,7 @@
 (function(){
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
   !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once unregister opt_in_capturing opt_out_capturing identify set_config".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-  posthog.init('phc_Jv2BW9yG5CMOpcvEKrvwKQAaD4VBcEPiCNpTWGmq8Xu',{api_host:'https://us.i.posthog.com',defaults:'2025-05-24'});
+  posthog.init('phc_Jv2BW9yG5CMOpcvEKrvwKQAaD4VBcEPiCNpTWGmq8Xu',{api_host:'https://us.i.posthog.com',defaults:'2025-05-24',session_recording:{maskAllInputs:true}});
   posthog.register({site_env:'go'});
 })();
 </script>
@@ -2218,6 +2218,46 @@ function updateStatus() {
 }
 window.addEventListener('scroll', updateStatus, { passive: true });
 updateStatus();
+
+// ═══ GENERAL CTA CLICK EVENT (parity with withbricks.com cta_click, tracking gap 4) ═══
+// One PostHog 'cta_click' for every link/button/summary, same properties as the main site; the
+// existing data-track-cta gtag events below are unchanged. track_cta carries the data-track-cta id.
+(function(){
+  function label(el){
+    var t = el.getAttribute('aria-label') || (el.textContent || '').replace(/\s+/g, ' ').replace(/\s*▾\s*$/, '').trim()
+      || el.getAttribute('title') || '';
+    if (!t){ var im = el.querySelector && el.querySelector('img[alt]'); if (im) t = im.getAttribute('alt') || ''; }
+    return t.slice(0, 80);
+  }
+  function area(el){
+    if (el.closest('nav, .nav')) return 'nav';
+    if (el.closest('footer')) return 'footer';
+    if (el.closest('header')) return 'header';
+    if (el.closest('main')) return 'main';
+    return 'other';
+  }
+  function onClick(e){
+    if (!window.posthog || !e.target || !e.target.closest) return;
+    var el = e.target.closest('a[href], button, summary');
+    if (!el) return;
+    var dest = null;
+    if (el.tagName === 'A') dest = el.href || el.getAttribute('href');
+    else if (el.form && el.form.action) dest = el.form.action;
+    posthog.capture('cta_click', {
+      button_label: label(el),
+      destination: dest,
+      page_location: location.href,
+      page_path: location.pathname,
+      element: el.tagName.toLowerCase(),
+      link_area: area(el),
+      internal: el.tagName === 'A' ? (new URL(el.href, location.href).hostname === location.hostname) : null,
+      new_tab: !!(e.metaKey || e.ctrlKey || e.button === 1 || (el.target === '_blank')),
+      track_cta: el.getAttribute('data-track-cta') || null
+    });
+  }
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('auxclick', function(e){ if (e.button === 1) onClick(e); }, true);
+})();
 
 // ═══ CTA CLICK TRACKING ═══
 document.querySelectorAll('[data-track-cta]').forEach(function(el) {
